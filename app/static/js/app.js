@@ -221,7 +221,8 @@ function extractMetrics(text, fallbackIndex = 1) {
         effectSize: Math.round(es * 100) / 100,
         ciLower: Math.round(low * 100) / 100,
         ciUpper: Math.round(high * 100) / 100,
-        sampleSize: sampleSize || (120 + fallbackIndex * 40)
+        sampleSize: sampleSize || (120 + fallbackIndex * 40),
+        isExtracted: true
       };
     }
   }
@@ -240,7 +241,8 @@ function extractMetrics(text, fallbackIndex = 1) {
         effectSize: Math.round(es * 100) / 100,
         ciLower: Math.round(low * 100) / 100,
         ciUpper: Math.round(high * 100) / 100,
-        sampleSize: sampleSize || (100 + fallbackIndex * 35)
+        sampleSize: sampleSize || (100 + fallbackIndex * 35),
+        isExtracted: true
       };
     }
   }
@@ -251,7 +253,8 @@ function extractMetrics(text, fallbackIndex = 1) {
     effectSize: defEs,
     ciLower: Math.round(Math.max(0.2, defEs * 0.78) * 100) / 100,
     ciUpper: Math.round((defEs * 1.32) * 100) / 100,
-    sampleSize: sampleSize || (150 + fallbackIndex * 50)
+    sampleSize: sampleSize || (150 + fallbackIndex * 50),
+    isExtracted: false
   };
 }
 
@@ -373,7 +376,8 @@ async function executeSearch(isOneClickAuto = false) {
         effect_size: metrics.effectSize,
         ci_lower: metrics.ciLower,
         ci_upper: metrics.ciUpper,
-        sample_size: metrics.sampleSize
+        sample_size: metrics.sampleSize,
+        is_extracted: metrics.isExtracted
       });
     });
 
@@ -639,49 +643,154 @@ function downloadPlotImage() {
   }
 }
 
+function excludePlaceholders() {
+  let excludedCount = 0;
+  state.papers.forEach(p => {
+    if (!p.is_extracted) {
+      p.is_included_synthesis = false;
+      p.exclusion_reason = "統計数値データの不足 (Insufficient data)";
+      excludedCount++;
+    }
+  });
+  updatePrismaCounts();
+  renderScreeningList();
+  renderMetaDataMatrix();
+  runMetaAnalysis();
+}
+
+function restoreAllStudies() {
+  state.papers.forEach(p => {
+    p.is_included_synthesis = true;
+    p.is_included_screening = true;
+    p.is_included_eligibility = true;
+    p.exclusion_reason = null;
+  });
+  updatePrismaCounts();
+  renderScreeningList();
+  renderMetaDataMatrix();
+  runMetaAnalysis();
+}
+
 function renderMetaDataMatrix() {
   const tbody = document.getElementById("meta-data-matrix-body");
   if (!tbody) return;
   tbody.innerHTML = "";
 
-  const included = state.papers.filter(p => p.is_included_synthesis);
-  if (included.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-500">スクリーニングで採択された研究がありません。タブ2で論文を採用してください。</td></tr>`;
+  const allPapers = state.papers;
+  if (allPapers.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-500">論文がまだ検索されていません。タブ1で検索を実行してください。</td></tr>`;
     return;
   }
 
-  included.forEach((p, idx) => {
+  // Render Extraction Status Banner above table
+  const summaryBanner = document.getElementById("meta-extraction-summary-bar");
+  if (summaryBanner) {
+    const extractedCount = allPapers.filter(p => p.is_extracted).length;
+    const placeholderCount = allPapers.length - extractedCount;
+    const includedCount = allPapers.filter(p => p.is_included_synthesis).length;
+
+    summaryBanner.innerHTML = `
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 rounded-xl ${placeholderCount > 0 ? 'bg-amber-50/90 border border-amber-300 text-amber-950' : 'bg-emerald-50 border border-emerald-200 text-emerald-950'} text-xs">
+        <div class="space-y-1">
+          <div class="flex items-center space-x-2">
+            <span class="font-bold text-sm flex items-center space-x-1.5">
+              <i data-lucide="${placeholderCount > 0 ? 'alert-triangle' : 'check-circle'}" class="w-4 h-4 ${placeholderCount > 0 ? 'text-amber-600' : 'text-emerald-600'}"></i>
+              <span>データ抽出サマリー: 全 ${allPapers.length} 件中、抄録から自動抽出成功 ${extractedCount} 件 / プレースホルダー ${placeholderCount} 件</span>
+            </span>
+          </div>
+          <p class="text-slate-600 text-[11px] leading-relaxed">
+            ${placeholderCount > 0 ? 
+              `⚠️ <b>【重要・教育コラム】</b> ${placeholderCount}件は抄録から効果量が抽出できなかったため、初期値として等差数列（1.25 + i×0.08）のプレースホルダーが入っています。本物のメタ分析結果を得るには、論文リンク（DOI/OA）で原著を確認して数値を手動入力するか、「プレースホルダーを一括除外」を押してください。` : 
+              `全論文の抄録から正規表現によって効果量が抽出されました。必要に応じて原著と照合して手動微調整してください。`}
+          </p>
+        </div>
+
+        <div class="flex items-center space-x-2 flex-shrink-0">
+          ${placeholderCount > 0 ? `
+            <button id="btn-exclude-placeholders" class="inline-flex items-center space-x-1 px-3.5 py-2 rounded-lg bg-amber-600 text-white font-bold hover:bg-amber-700 transition shadow-sm whitespace-nowrap">
+              <i data-lucide="filter-x" class="w-3.5 h-3.5"></i>
+              <span>⚡ プレースホルダーを一括除外 (${placeholderCount}件)</span>
+            </button>
+          ` : ''}
+          <button id="btn-restore-all-studies" class="inline-flex items-center space-x-1 px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold hover:bg-slate-100 transition shadow-sm whitespace-nowrap">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-slate-500"></i>
+            <span>全研究を再採用</span>
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("btn-exclude-placeholders")?.addEventListener("click", excludePlaceholders);
+    document.getElementById("btn-restore-all-studies")?.addEventListener("click", restoreAllStudies);
+  }
+
+  allPapers.forEach((p, idx) => {
     const tr = document.createElement("tr");
-    tr.className = "hover:bg-slate-50";
+    const isIncluded = p.is_included_synthesis;
+    tr.className = `transition ${isIncluded ? (p.is_extracted ? 'hover:bg-slate-50' : 'bg-amber-50/40 hover:bg-amber-50/70') : 'bg-slate-100/70 opacity-60'}`;
+    
     const authorShort = (p.authors[0] || "Author") + (p.year ? ` (${p.year})` : "");
     const paperUrl = p.doi ? `https://doi.org/${p.doi}` : (p.oa_url || p.pdf_url || '#');
 
     tr.innerHTML = `
       <td class="p-2.5 border border-slate-200 text-center">
-        <span class="inline-block w-2.5 h-2.5 bg-emerald-500 rounded-full"></span>
+        <input type="checkbox" id="matrix-chk-${idx}" class="w-4 h-4 text-blue-600 rounded cursor-pointer" ${isIncluded ? 'checked' : ''} title="この研究をメタ分析に採用する / 除外する" />
       </td>
-      <td class="p-2.5 border border-slate-200 font-semibold text-slate-800" title="${escapeHtml(p.title)}">
-        <a href="${paperUrl}" target="_blank" class="hover:text-blue-600 hover:underline">${escapeHtml(authorShort)}</a>
+      <td class="p-2.5 border border-slate-200" title="${escapeHtml(p.title)}">
+        <div class="font-bold text-slate-900 text-xs">
+          <a href="${paperUrl}" target="_blank" class="hover:text-blue-600 hover:underline">${escapeHtml(authorShort)}</a>
+        </div>
+        <div class="text-[11px] text-slate-500 truncate max-w-[280px]">${escapeHtml(p.title)}</div>
+        <div class="mt-1 flex items-center space-x-2">
+          ${p.is_extracted ? `
+            <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+              <span>🟢 抄録から自動抽出 (Verified)</span>
+            </span>
+          ` : `
+            <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300" title="抄録から効果量を拾えなかったため、アプリが自動生成したプレースホルダー（推定値）です。原著を確認して手動入力するか、左のチェックを外して除外してください。">
+              <i data-lucide="alert-triangle" class="w-3 h-3 text-amber-600"></i>
+              <span>⚠️ プレースホルダー (要手動確認)</span>
+            </span>
+          `}
+          <a href="${paperUrl}" target="_blank" class="text-[11px] text-blue-600 hover:underline font-medium">原著リンク &rarr;</a>
+        </div>
       </td>
-      <td class="p-2.5 border border-slate-200 text-slate-600 truncate max-w-[150px]">
+      <td class="p-2.5 border border-slate-200 text-slate-600 truncate max-w-[130px] text-xs">
         ${escapeHtml(p.journal || 'Open Access')}
       </td>
-      <td class="p-2 border border-slate-200">
-        <input type="number" step="0.01" class="w-24 p-1 border rounded text-right font-medium" value="${p.effect_size || 1.2}" id="matrix-es-${idx}" />
+      <td class="p-2 border border-slate-200 text-center">
+        <input type="number" step="0.01" class="w-20 p-1 border rounded text-right font-bold ${p.is_extracted ? 'text-slate-900 bg-white' : 'text-amber-900 bg-amber-50/80 border-amber-300'}" value="${p.effect_size || 1.2}" id="matrix-es-${idx}" ${isIncluded ? '' : 'disabled'} />
       </td>
-      <td class="p-2 border border-slate-200">
-        <input type="number" step="0.01" class="w-24 p-1 border rounded text-right text-slate-600" value="${p.ci_lower || 0.9}" id="matrix-low-${idx}" />
+      <td class="p-2 border border-slate-200 text-center">
+        <input type="number" step="0.01" class="w-20 p-1 border rounded text-right text-slate-600 bg-white" value="${p.ci_lower || 0.9}" id="matrix-low-${idx}" ${isIncluded ? '' : 'disabled'} />
       </td>
-      <td class="p-2 border border-slate-200">
-        <input type="number" step="0.01" class="w-24 p-1 border rounded text-right text-slate-600" value="${p.ci_upper || 1.6}" id="matrix-high-${idx}" />
+      <td class="p-2 border border-slate-200 text-center">
+        <input type="number" step="0.01" class="w-20 p-1 border rounded text-right text-slate-600 bg-white" value="${p.ci_upper || 1.6}" id="matrix-high-${idx}" ${isIncluded ? '' : 'disabled'} />
       </td>
-      <td class="p-2 border border-slate-200">
-        <input type="number" step="1" class="w-24 p-1 border rounded text-right text-slate-600" value="${p.sample_size || 200}" id="matrix-n-${idx}" />
+      <td class="p-2 border border-slate-200 text-center">
+        <input type="number" step="1" class="w-20 p-1 border rounded text-right text-slate-600 bg-white" value="${p.sample_size || 200}" id="matrix-n-${idx}" ${isIncluded ? '' : 'disabled'} />
       </td>
     `;
 
+    // Inclusion toggle handler
+    const chk = tr.querySelector(`#matrix-chk-${idx}`);
+    chk.addEventListener("change", () => {
+      const checked = chk.checked;
+      p.is_included_synthesis = checked;
+      if (!checked) {
+        p.exclusion_reason = "統計数値データの不足 (Insufficient data)";
+      } else {
+        p.exclusion_reason = null;
+      }
+      updatePrismaCounts();
+      renderScreeningList();
+      renderMetaDataMatrix();
+      runMetaAnalysis();
+    });
+
     tr.querySelector(`#matrix-es-${idx}`).addEventListener("input", (e) => {
       p.effect_size = parseFloat(e.target.value) || 0;
+      p.is_extracted = true; // User edited manually, treat as verified
     });
     tr.querySelector(`#matrix-low-${idx}`).addEventListener("input", (e) => {
       p.ci_lower = parseFloat(e.target.value) || 0;
@@ -695,6 +804,8 @@ function renderMetaDataMatrix() {
 
     tbody.appendChild(tr);
   });
+
+  lucide.createIcons();
 }
 
 function normCdf(x) {

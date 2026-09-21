@@ -341,6 +341,7 @@
         </button>
       </div>
 
+        <div id="meta-extraction-summary-bar" class="mb-4"></div>
         <!-- Studies Data Matrix (Editable Table) -->
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse border border-slate-200">
@@ -630,6 +631,64 @@
           </a>
         </div>
       </div>
+
+            <!-- EDUCATIONAL COLUMN: THE PITFALL OF AUTOMATIC ANALYSIS -->
+      <div id="guide-placeholder-pitfall" class="glass-card p-6 border-2 border-amber-400 bg-amber-50/40 space-y-4 rounded-xl">
+        <div class="flex items-center space-x-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center font-black text-base shadow">
+            <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-800">本書の中心教材 / クリティカル・シンキング必修講義</span>
+            <h3 class="text-lg font-black text-amber-950">
+              【必読コラム】自動メタ分析の罠：等差数列プレースホルダーの見破り方とデータ行列の手動修正手順
+            </h3>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-lg border border-amber-200 text-xs space-y-3 leading-relaxed text-slate-800 shadow-sm">
+          <h4 class="font-bold text-slate-900 text-sm flex items-center space-x-1.5">
+            <span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span>
+            <span>実例：<code>metformin cognitive decline</code>（メトホルミンと認知機能低下）で何が起きたか？</span>
+          </h4>
+          <p>
+            「ワンクリック完全自動分析」でこのキーワードを実行すると、一見すると <b>OR = 1.76 [1.50, 2.06], p &lt; 0.0001, I² = 84.7%</b> という「極めて有意だが異質性が著しく高い」フォレストプロットが出力されます。
+            初心者の多くは、この美しいグラフと小さな p 値に騙され、「メトホルミンには認知機能に対して強固なエビデンスがあるが研究間で結果が割れている」と誤った解釈をしてしまいます。
+          </p>
+
+          <div class="p-3 bg-amber-100/70 border border-amber-300 rounded text-[11px] font-mono space-y-1">
+            <div class="font-bold text-amber-950">データ行列を点検したときの実際の効果量列:</div>
+            <div class="text-slate-800">
+              1.33 / 1.41 / 1.49 / 1.57 / 1.65 / 1.73 / 1.81 / 1.89 / 1.97 / 2.05 / 2.13 / 2.29 / 2.37 / 2.45
+            </div>
+            <div class="text-amber-800 font-sans mt-1">
+              ※ 実は、全15件中14件が <code>1.25 + 通し番号 × 0.08</code> というアプリの自動等差数列（プレースホルダー）でした。<br>
+              実際に論文の抄録から抽出できていたのは <b>Fan Ping (2020) の OR 1.04 [0.92, 1.17] のわずか1件</b> だったのです。
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-1">
+            <h5 class="font-bold text-slate-900 text-xs">■ プレースホルダーを見破る4大チェックポイント:</h5>
+            <ol class="list-decimal list-inside space-y-1 text-[11px] text-slate-700 pl-1">
+              <li><b>等差数列になっていないか？:</b> <code>1.33, 1.41, 1.49...</code> のように +0.08 刻みで並ぶ自然界の研究データは存在しません。</li>
+              <li><b>信頼区間の比率が均一か？:</b> 下限が常に効果量の約0.78倍、上限が常に約1.32倍と完全に固定比率になっています。</li>
+              <li><b>サンプルサイズ N がキリ番（50刻み）か？:</b> <code>150, 200, 250, 300...</code> と人工的に増えています。</li>
+              <li><b>ステータスバッジの確認:</b> アプリ上のデータ行列に <code>⚠️ プレースホルダー (要手動確認)</code> バッジが付いています。</li>
+            </ol>
+          </div>
+
+          <div class="space-y-2 pt-1">
+            <h5 class="font-bold text-slate-900 text-xs">■ データ行列で1件ずつ直す実践手順:</h5>
+            <ol class="list-decimal list-inside space-y-1 text-[11px] text-slate-700 pl-1">
+              <li><b>ステップ1:</b> データ行列の「研究」列にある「原著リンク (DOI/OA)」をクリックして原著論文を開く。</li>
+              <li><b>ステップ2:</b> 原著の Table や Results を確認し、真の効果量（OR/RR/SMD）、95% CI、サンプルサイズをデータ行列の入力枠に直接上書きする。</li>
+              <li><b>ステップ3:</b> オッズ比が報告されていない研究や適格基準を満たさない論文は、左端の「採用」チェックボックスを <b>OFF（非チェック）</b> にする。または上部の <b>「⚡ プレースホルダーを一括除外」</b> ボタンを押す。</li>
+              <li><b>ステップ4:</b> 「メタ分析を実行」ボタンを押すと、真の抽出データ（Fan Ping のみ、あるいは手動修正した研究群）のみでフォレストプロットが再計算され、真実の結論が得られます。</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+
 
       <!-- Part 1: Metrics Reference -->
       <div id="guide-metrics" class="space-y-4">

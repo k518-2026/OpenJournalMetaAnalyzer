@@ -34,6 +34,8 @@ class Paper(BaseModel):
     intervention_name: Optional[str] = None
     control_name: Optional[str] = None
     outcome_measure: Optional[str] = None
+    is_extracted: bool = False
+
 
 class SearchQuery(BaseModel):
     keyword: str

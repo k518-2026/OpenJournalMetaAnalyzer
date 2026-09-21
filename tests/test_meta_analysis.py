@@ -1,4 +1,4 @@
-﻿"""Unit tests for statistical meta-analysis calculations and extraction."""
+"""Unit tests for statistical meta-analysis calculations and extraction."""
 import pytest
 from app.meta_analysis.statistics import calculate_meta_analysis
 from app.meta_analysis.extractor import extract_metrics_from_text
@@ -66,3 +66,26 @@ def test_forest_plot_generation():
     assert "data" in spec
     assert "layout" in spec
     assert len(spec["data"]) >= 3  # Studies scatter + Random diamond + Fixed diamond
+
+def test_is_extracted_status():
+    from app.search.base import Paper
+    from app.meta_analysis.extractor import enrich_paper_with_extracted_metrics
+
+    # Paper with explicit OR in abstract
+    p_with_metric = Paper(
+        id="p1", title="Study 1",
+        abstract="In this trial, the odds ratio was OR 1.45 (95% CI: 1.15 to 1.85, N = 400)."
+    )
+    enriched_1 = enrich_paper_with_extracted_metrics(p_with_metric, fallback_index=1)
+    assert enriched_1.is_extracted is True
+    assert enriched_1.effect_size == 1.45
+
+    # Paper without metrics (fallback placeholder)
+    p_without_metric = Paper(
+        id="p2", title="Qualitative Review",
+        abstract="We discussed the overall clinical landscape and historical developments."
+    )
+    enriched_2 = enrich_paper_with_extracted_metrics(p_without_metric, fallback_index=1)
+    assert enriched_2.is_extracted is False
+    assert enriched_2.effect_size == 1.33  # 1.25 + 1 * 0.08
+

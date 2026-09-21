@@ -1,4 +1,4 @@
-﻿"""Automatic extraction of effect sizes, confidence intervals, and sample sizes from paper abstracts."""
+"""Automatic extraction of effect sizes, confidence intervals, and sample sizes from paper abstracts."""
 import re
 from typing import Dict, Any, Optional
 from ..search.base import Paper
@@ -131,12 +131,14 @@ def enrich_paper_with_extracted_metrics(paper: Paper, fallback_index: int = 1) -
         paper.effect_size = metrics.get("effect_size")
         paper.ci_lower = metrics.get("ci_lower")
         paper.ci_upper = metrics.get("ci_upper")
+        paper.is_extracted = True
     else:
         # Default placeholder template for quick manual calibration
         paper.effect_type = "Odds Ratio (OR)"
         paper.effect_size = 1.25 + (fallback_index * 0.08)
         paper.ci_lower = round(max(0.2, paper.effect_size * 0.78), 2)
         paper.ci_upper = round(paper.effect_size * 1.32, 2)
+        paper.is_extracted = False
 
     if metrics.get("sample_size") is not None:
         paper.sample_size = metrics.get("sample_size")
